@@ -339,7 +339,13 @@
     if (!ul || document.getElementById('lmlang')) return;
     var st = document.createElement('style');
     st.textContent = '#lmlang{display:flex;align-items:center;flex:0 0 auto;margin-left:2px}' +
-      '@media(max-width:640px){nav ul a{padding:10px 8px;font-size:14px}#lmlang select{padding:5px 22px 5px 10px;font-size:13px}}' +
+      'html body nav .logo{flex:0 0 auto}html body nav .logo img{width:auto;max-width:none;flex-shrink:0}html body nav ul{min-width:0}' +
+      'html body nav ul li{flex:0 0 auto}' +
+      '@media(max-width:640px){html body nav ul a{padding:10px 7px;font-size:14px}#lmlang select{padding:5px 20px 5px 9px;font-size:13px;background-position:calc(100% - 12px) 52%,calc(100% - 8px) 52%}}' +
+      '@media(max-width:600px){html{scroll-padding-top:110px}html body nav .in{flex-wrap:wrap;height:auto;row-gap:0;padding-top:8px;padding-bottom:4px}' +
+      'nav .logo{order:1}#lmlang{order:2;margin-left:auto}' +
+      'html body nav ul{order:3;width:100%;justify-content:center;gap:2px;border-top:1px solid rgba(255,255,255,.14);margin-top:8px;overflow:visible}' +
+      'html body nav ul a{padding:9px 10px;font-size:14px}}' +
       '#lmlang select{appearance:none;-webkit-appearance:none;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 26px 6px 12px;font:inherit;font-size:14px;cursor:pointer;' +
       'background-image:linear-gradient(45deg,transparent 50%,#fff 50%),linear-gradient(135deg,#fff 50%,transparent 50%);background-position:calc(100% - 14px) 52%,calc(100% - 10px) 52%;background-size:4px 4px;background-repeat:no-repeat}' +
       '#lmlang select:hover{border-color:#fff}#lmlang option{color:#2a2118;background:#fff}';
