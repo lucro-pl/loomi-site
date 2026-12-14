@@ -345,7 +345,8 @@
       '@media(max-width:600px){html{scroll-padding-top:110px}html body nav .in{flex-wrap:wrap;height:auto;row-gap:0;padding-top:8px;padding-bottom:4px}' +
       'nav .logo{order:1}#lmlang{order:2;margin-left:auto}' +
       'html body nav ul{order:3;width:100%;justify-content:center;gap:2px;border-top:1px solid rgba(255,255,255,.14);margin-top:8px;overflow:visible}' +
-      'html body nav ul a{padding:9px 10px;font-size:14px}}' +
+      'html body nav ul{flex-wrap:wrap}html body nav ul li:first-child{display:block}html body nav ul a{padding:9px 9px;font-size:14px}}' +
+      '@media(max-width:420px){html body nav ul a{padding:9px 6px;font-size:13px}}' +
       '#lmlang select{appearance:none;-webkit-appearance:none;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 26px 6px 12px;font:inherit;font-size:14px;cursor:pointer;' +
       'background-image:linear-gradient(45deg,transparent 50%,#fff 50%),linear-gradient(135deg,#fff 50%,transparent 50%);background-position:calc(100% - 14px) 52%,calc(100% - 10px) 52%;background-size:4px 4px;background-repeat:no-repeat}' +
       '#lmlang select:hover{border-color:#fff}#lmlang option{color:#2a2118;background:#fff}';
