@@ -838,6 +838,7 @@ aside{display:flex;flex-direction:column;height:min(72vh,680px);min-height:420px
 .leaflet-control-zoom a{background:var(--bg)!important;color:var(--ink)!important;border-color:var(--line)!important}
 .leaflet-control-attribution{background:color-mix(in srgb,var(--bg) 80%,transparent)!important;color:var(--mute)!important;font-size:11px}
 #loading{display:grid;place-items:center;height:100%;color:var(--mute);font-size:14px}
+#map{position:relative}.zhint{position:absolute;inset:0;z-index:1000;display:grid;place-items:center;background:rgba(20,24,29,.6);color:#fff;font:600 18px Inter,sans-serif;text-shadow:0 1px 6px rgba(0,0,0,.5);text-align:center;padding:20px;pointer-events:none;opacity:0;transition:opacity .25s}.zhint.on{opacity:1}
 </style>
 <section id="where"><div class="in">
   <div class="sh"><div><h2>Where to buy LOOMI</h2><p style="margin-top:8px">Official distributors and online shops. Tap a pin or pick a shop from the list.</p></div><div class="count"><strong id="nShops"></strong>shops in <strong id="nCountries"></strong>countries</div></div>
@@ -992,6 +993,11 @@ function initMap(geo){
   map=L.map(el,{zoomSnap:.5,minZoom:3,maxZoom:10,scrollWheelZoom:false}).setView([50,15],4);
   map.attributionControl.setPrefix(false);
   map.on('focus click',()=>map.scrollWheelZoom.enable());
+  /* pinch on a trackpad or Ctrl + wheel zooms right away; plain scrolling keeps scrolling the page and shows a hint */
+  {let acc=0,ht;const hint=document.createElement('div');hint.className='zhint';hint.textContent='Pinch or use Ctrl + scroll to zoom the map';el.appendChild(hint);
+  const step=(d,pt)=>{const z=Math.max(map.getMinZoom(),Math.min(map.getMaxZoom(),map.getZoom()+d));if(z!==map.getZoom())map.setZoomAround(pt,z);};
+  el.addEventListener('wheel',e=>{if(map.scrollWheelZoom.enabled())return;if(e.ctrlKey||e.metaKey){e.preventDefault();acc-=e.deltaY*0.02;if(Math.abs(acc)>=.5){const n=Math.trunc(acc/.5)*.5;acc-=n;step(n,map.mouseEventToContainerPoint(e));}}else{hint.classList.add('on');clearTimeout(ht);ht=setTimeout(()=>hint.classList.remove('on'),1400);}},{passive:false});
+  let gs=1;el.addEventListener('gesturestart',e=>{e.preventDefault();gs=1;});el.addEventListener('gesturechange',e=>{e.preventDefault();const r=e.scale/gs;if(r>1.15||r<0.87){gs=e.scale;step(r>1?.5:-.5,map.mouseEventToContainerPoint(e));}});}
   L.geoJSON(geo,{style:f=>({weight:1,fillOpacity:1,className:'land'+(countries.includes(f.properties.n)?' has':'')}),onEachFeature:(f,l)=>{const n=f.properties.n;if(countries.includes(n)){landLayers[n]=l;l.bindTooltip((flags[n]||'')+' '+esc(n)+' · '+shops.filter(s=>s.c===n).length,{sticky:true,direction:'top',className:'cty',offset:[0,-8]});}if(countries.includes(n))l.on('click',()=>{const b=[...chips.children].find(x=>x.dataset.c===f.properties.n);if(b)b.click();});}}).addTo(map);
   const lblLayer=L.layerGroup().addTo(map);
   const lbls=(geo.labels||[]).map(l=>({l,m:L.marker([l.lat,l.lng],{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="lbl${flags[l.n]?' has':''}">${esc(l.n)}</div>`})})}));
