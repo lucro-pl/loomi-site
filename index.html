@@ -821,7 +821,7 @@ aside{display:flex;flex-direction:column;height:min(72vh,680px);min-height:420px
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}#map{height:58vh;min-height:340px}aside{height:auto}#list{overflow:visible}.grp{position:static}}
 .leaflet-container{font:inherit;background:var(--sea)}
 .land{fill:var(--land);stroke:var(--edge)}
-.land:not(.has){cursor:grab}.land.has{cursor:pointer;transition:fill-opacity .15s}.land.has:hover{fill-opacity:.75}
+.land:not(.has){cursor:grab}.land.has{fill:light-dark(#efdccb,#3a3027);stroke:light-dark(#c9a27a,#8a6a43);cursor:pointer;transition:fill .15s,stroke-width .15s}.land.has:hover{fill:light-dark(#e2bf9f,#5a4532);stroke:light-dark(#8a6a43,#d9b48c);stroke-width:2}.land.has.sel{fill:light-dark(#d6a77c,#7a5a3c);stroke:light-dark(#6e4f2e,#f0d3b0);stroke-width:2.2}.leaflet-tooltip.cty{font:600 13px Inter,sans-serif;padding:5px 10px;border-radius:8px;border:0;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 .allbtn{display:block;width:100%;text-align:left;margin:0 0 10px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:inherit;font-weight:600;cursor:pointer}.allbtn:hover{border-color:currentColor}
 .lbl{font:500 11px Inter,sans-serif;color:light-dark(#6b6459,#8995a1);white-space:nowrap;text-align:center;transform:translate(-50%,9px);pointer-events:none;text-shadow:0 0 3px var(--land),0 0 3px var(--land)}
 .lbl.has{color:var(--ink);font-weight:600}
@@ -936,7 +936,7 @@ const countries=[...new Set(shops.map(s=>s.c))].sort();
 document.getElementById('nShops').textContent=shops.length;
 document.getElementById('nCountries').textContent=countries.length;
 
-let country='',query='',map,cluster,markers=[],first=true,pick=null,keepMap=false;
+let country='',query='',map,cluster,markers=[],first=true,pick=null,keepMap=false,landLayers={};
 
 const chips=document.getElementById('chips');
 chips.innerHTML=['<button class="chip" data-c="" aria-pressed="true">All</button>',...countries.map(c=>`<button class="chip" data-c="${esc(c)}" aria-pressed="false">${flags[c]||''} ${esc(c)}</button>`)].join('');
@@ -962,6 +962,7 @@ function render(){
     const pinI='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
     list.innerHTML=(pick?'<button class="allbtn" id="showAll" type="button">← Show all shops</button>':'')+Object.keys(by).sort().map(c=>`<details class="cg"${open?' open':''}><summary class="grp"><span class="fl">${flags[c]||''}</span><span class="cn">${esc(c)}</span><span class="cnt">${by[c].length}</span><span class="chev" aria-hidden="true"></span></summary>`+by[c].sort((a,b)=>a.s.n.localeCompare(b.s.n)).map(({s,i})=>`<button class="shop" data-i="${i}"><span class="tx"><span class="n">${esc(s.n)}</span>${s.city?`<span class="p">${pinI}${esc(s.city)}</span>`:''}</span><span class="go" aria-hidden="true">›</span></button>`).join('')+'</details>').join('');
   }
+  for(const n in landLayers){const p=landLayers[n].getElement();if(p)p.classList.toggle('sel',n===country);}
   if(cluster&&!keepMap){
     cluster.clearLayers();
     cluster.addLayers(v.map(x=>markers[x.i]));
@@ -990,7 +991,7 @@ function initMap(geo){
   map=L.map(el,{zoomSnap:.5,minZoom:3,maxZoom:10,scrollWheelZoom:false}).setView([50,15],4);
   map.attributionControl.setPrefix(false);
   map.on('focus click',()=>map.scrollWheelZoom.enable());
-  L.geoJSON(geo,{style:f=>({weight:1,fillOpacity:1,className:'land'+(countries.includes(f.properties.n)?' has':'')}),onEachFeature:(f,l)=>{if(countries.includes(f.properties.n))l.on('click',()=>{const b=[...chips.children].find(x=>x.dataset.c===f.properties.n);if(b)b.click();});}}).addTo(map);
+  L.geoJSON(geo,{style:f=>({weight:1,fillOpacity:1,className:'land'+(countries.includes(f.properties.n)?' has':'')}),onEachFeature:(f,l)=>{const n=f.properties.n;if(countries.includes(n)){landLayers[n]=l;l.bindTooltip((flags[n]||'')+' '+esc(n)+' · '+shops.filter(s=>s.c===n).length,{sticky:true,direction:'top',className:'cty',offset:[0,-8]});}if(countries.includes(n))l.on('click',()=>{const b=[...chips.children].find(x=>x.dataset.c===f.properties.n);if(b)b.click();});}}).addTo(map);
   const lblLayer=L.layerGroup().addTo(map);
   const lbls=(geo.labels||[]).map(l=>({l,m:L.marker([l.lat,l.lng],{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="lbl${flags[l.n]?' has':''}">${esc(l.n)}</div>`})})}));
   const showLbls=()=>{const z=map.getZoom();lblLayer.clearLayers();lbls.forEach(({l,m})=>{if(l.a>=(z>=5.5?0:z>=4.5?6:18)||(flags[l.n]&&z>=4))lblLayer.addLayer(m);});};
