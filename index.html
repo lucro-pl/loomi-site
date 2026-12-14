@@ -827,6 +827,7 @@ aside{display:flex;flex-direction:column;height:min(72vh,680px);min-height:420px
 .lbl{font:500 11px Inter,sans-serif;color:light-dark(#6b6459,#8995a1);white-space:nowrap;text-align:center;transform:translate(-50%,9px);pointer-events:none;text-shadow:0 0 3px var(--land),0 0 3px var(--land)}
 .lbl.has{color:var(--ink);font-weight:600}
 .pin{width:18px;height:18px;border-radius:50%;background:var(--acc);border:3px solid var(--pinb);box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.clu.cty-b{width:34px;height:34px;font-size:14px;border-width:2px;cursor:pointer}
 .clu{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--deep);color:#fff;font:600 15px "Space Grotesk",sans-serif;border:3px solid var(--pinb);box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg);color:var(--ink)}
 .leaflet-popup-content{margin:14px 16px;min-width:200px}
@@ -938,7 +939,7 @@ const countries=[...new Set(shops.map(s=>s.c))].sort();
 document.getElementById('nShops').textContent=shops.length;
 document.getElementById('nCountries').textContent=countries.length;
 
-let country='',query='',map,cluster,markers=[],first=true,pick=null,keepMap=false,landLayers={};
+let country='',query='',map,cluster,groups={},ctyLayer,split=null,markers=[],first=true,pick=null,keepMap=false,landLayers={};
 
 const chips=document.getElementById('chips');
 chips.innerHTML=['<button class="chip" data-c="" aria-pressed="true">All</button>',...countries.map(c=>`<button class="chip" data-c="${esc(c)}" aria-pressed="false">${flags[c]||''} ${esc(c)}</button>`)].join('');
@@ -966,8 +967,10 @@ function render(){
   }
   for(const n in landLayers){const p=landLayers[n].getElement();if(p)p.classList.toggle('sel',n===country);}
   if(cluster&&!keepMap){
-    cluster.clearLayers();
-    cluster.addLayers(v.map(x=>markers[x.i]));
+    for(const c in groups)groups[c].clearLayers();
+    const byC={};v.forEach(x=>(byC[x.s.c]=byC[x.s.c]||[]).push(x));
+    for(const c in byC)groups[c].addLayers(byC[c].map(x=>markers[x.i]));
+    drawCty(byC);
     if(v.length)map.fitBounds(L.latLngBounds(v.map(x=>[x.s.lat,x.s.lng])).pad(first?.08:.25),{maxZoom:7,animate:!first});
     first=false;
   }
@@ -979,7 +982,8 @@ document.getElementById('list').addEventListener('click',e=>{
   const b=e.target.closest('.shop');if(!b||!cluster)return;
   const i=+b.dataset.i;
   for(const x of document.querySelectorAll('.shop.on'))x.classList.remove('on');b.classList.add('on');
-  cluster.zoomToShowLayer(markers[i],()=>markers[i].openPopup());
+  if(map.getZoom()<ZC){map.setView(markers[i].getLatLng(),ZC+1,{animate:false});setMode();}
+  groups[shops[i].c].zoomToShowLayer(markers[i],()=>markers[i].openPopup());
   if(innerWidth<=900)document.getElementById('map').scrollIntoView({behavior:'smooth',block:'start'});
 });
 
@@ -987,6 +991,22 @@ document.getElementById('copy').addEventListener('click',async e=>{const b=e.cur
 
 render();
 
+const ZC=5.5,ctyPos={};
+function setMode(){
+  if(!map||!cluster)return;
+  const sp=map.getZoom()>=ZC||!!country;
+  if(sp===split)return;split=sp;
+  if(sp){map.removeLayer(ctyLayer);for(const c in groups)map.addLayer(groups[c]);}
+  else{for(const c in groups)map.removeLayer(groups[c]);map.addLayer(ctyLayer);}
+}
+function drawCty(byC){
+  ctyLayer.clearLayers();
+  for(const c in byC){const a=byC[c],lp=ctyPos[c],lat=lp?lp[0]:a.reduce((t,x)=>t+x.s.lat,0)/a.length,lng=lp?lp[1]:a.reduce((t,x)=>t+x.s.lng,0)/a.length;
+    L.marker([lat,lng],{title:c,icon:L.divIcon({html:`<div class="clu cty-b">${a.length}</div>`,className:'',iconSize:[34,34]})})
+      .bindTooltip((flags[c]||'')+' '+esc(c),{direction:'top',offset:[0,-16],className:'cty'})
+      .on('click',()=>{const b=[...chips.children].find(x=>x.dataset.c===c);if(b)b.click();}).addTo(ctyLayer);}
+  setMode();
+}
 function initMap(geo){
   if(map)return;
   const el=document.getElementById('map');el.innerHTML='';
@@ -999,15 +1019,19 @@ function initMap(geo){
   el.addEventListener('wheel',e=>{if(map.scrollWheelZoom.enabled())return;if(e.ctrlKey||e.metaKey){e.preventDefault();acc-=e.deltaY*0.02;if(Math.abs(acc)>=.5){const n=Math.trunc(acc/.5)*.5;acc-=n;step(n,map.mouseEventToContainerPoint(e));}}else{hint.classList.add('on');clearTimeout(ht);ht=setTimeout(()=>hint.classList.remove('on'),1400);}},{passive:false});
   let gs=1;el.addEventListener('gesturestart',e=>{e.preventDefault();gs=1;});el.addEventListener('gesturechange',e=>{e.preventDefault();const r=e.scale/gs;if(r>1.15||r<0.87){gs=e.scale;step(r>1?.5:-.5,map.mouseEventToContainerPoint(e));}});}
   L.geoJSON(geo,{style:f=>({weight:1,fillOpacity:1,className:'land'+(countries.includes(f.properties.n)?' has':'')}),onEachFeature:(f,l)=>{const n=f.properties.n;if(countries.includes(n)){landLayers[n]=l;l.bindTooltip((flags[n]||'')+' '+esc(n)+' · '+shops.filter(s=>s.c===n).length,{sticky:true,direction:'top',className:'cty',offset:[0,-8]});}if(countries.includes(n))l.on('click',()=>{const b=[...chips.children].find(x=>x.dataset.c===f.properties.n);if(b)b.click();});}}).addTo(map);
+  (geo.labels||[]).forEach(l=>{if(countries.includes(l.n))ctyPos[l.n]=[l.lat,l.lng];});
   const lblLayer=L.layerGroup().addTo(map);
   const lbls=(geo.labels||[]).map(l=>({l,m:L.marker([l.lat,l.lng],{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="lbl${flags[l.n]?' has':''}">${esc(l.n)}</div>`})})}));
   const showLbls=()=>{const z=map.getZoom();lblLayer.clearLayers();lbls.forEach(({l,m})=>{if(l.a>=(z>=5.5?0:z>=4.5?6:18)||(flags[l.n]&&z>=4))lblLayer.addLayer(m);});};
   map.on('zoomend',showLbls);
-  cluster=L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:38,spiderfyOnMaxZoom:true,
-    iconCreateFunction:c=>L.divIcon({html:`<div class="clu">${c.getChildCount()}</div>`,className:'',iconSize:[40,40]})});
+  /* zoomed out: one bubble per country with its total; zoomed in: each country splits into city clusters that never merge across borders */
   markers=shops.map(s=>L.marker([s.lat,s.lng],{title:s.n,icon:L.divIcon({html:'<div class="pin"></div>',className:'',iconSize:[18,18]})}).bindPopup(popup(s),{maxWidth:280}));
-  cluster.on('clusterclick',e=>{pick=new Set(e.layer.getAllChildMarkers().map(m=>markers.indexOf(m)));if(country){country='';for(const x of chips.children)x.setAttribute('aria-pressed',x.dataset.c==='');}keepMap=true;render();});
-  map.addLayer(cluster);
+  const onClu=e=>{pick=new Set(e.layer.getAllChildMarkers().map(m=>markers.indexOf(m)));if(country){country='';for(const x of chips.children)x.setAttribute('aria-pressed',x.dataset.c==='');}keepMap=true;render();};
+  countries.forEach(c=>{groups[c]=L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:45,spiderfyOnMaxZoom:true,
+    iconCreateFunction:k=>L.divIcon({html:`<div class="clu">${k.getChildCount()}</div>`,className:'',iconSize:[40,40]})}).on('clusterclick',onClu);});
+  ctyLayer=L.layerGroup();
+  cluster=true;
+  map.on('zoomend',setMode);setMode();
   render();showLbls();
 }
 
